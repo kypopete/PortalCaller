@@ -124,11 +124,14 @@ def main():
             print("ok  declining")
 
             # Both press Call at the same moment: one call should come out of it.
-            for page in (pete, mum):
-                page.evaluate("setTimeout(() => document.querySelector('.contact .go').click(), 600 - Date.now() % 100)")
-            playing(pete); playing(mum)
-            pete.get_by_role("button", name="End").click()
-            expect(mum.locator("#call")).to_be_hidden()
+            # The gap decides whether the rings cross, or one arrives just before the other press.
+            for gap in (0, 5, 40, 150):
+                at = time.time() * 1000 + 700
+                for page, when in ((pete, at), (mum, at + gap)):
+                    page.evaluate("(when) => { setTimeout(() => document.querySelector('.contact .go').click(), when - Date.now()); }", when)
+                playing(pete); playing(mum)
+                pete.get_by_role("button", name="End").click()
+                expect(mum.locator("#call")).to_be_hidden(); expect(pete.locator("#call")).to_be_hidden()
             print("ok  both calling at once")
 
             # The caller vanishes without a word: ringing has to stop, not go on for a dead call.

@@ -160,7 +160,11 @@ function received(contact, message) {
     else { begin(contact, message.call).incoming(); ringTone(true); }
   } else if (call?.link.contact === contact) call.receive(message);
 }
-function startCall(contact) { if (!call) begin(contact).ring(); }
+function startCall(contact) {
+  if (!call) begin(contact).ring();
+  // Their ring arrived just before the press, so both want the same call.
+  else if (call.link.contact === contact && call.state === 'ringing') call.answer();
+}
 
 function begin(contact, id) {
   const mine = (call = new Call(links.get(contact.key), {

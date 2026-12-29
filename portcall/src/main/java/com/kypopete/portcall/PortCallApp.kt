@@ -115,6 +115,8 @@ class PortCallApp : Application(), Link.Events {
 
     fun start(contact: Contact) {
         val link = links[contact.key]
+        // Their ring arrived just before the press, so both want the same call.
+        call?.takeIf { it.link === link && it.state == Call.State.RINGING }?.let { return it.answer() }
         if (call != null || link == null || !link.online) return
         begin(link).ring(contacts.id)
         showCall()
