@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""Draws the launcher icon, TV banner and Star Catcher's tile. Needs: pip install playwright."""
+"""Draws the launcher icon and TV banner of each app, and Star Catcher's tile. Needs: pip install playwright."""
 import asyncio
 from pathlib import Path
 from playwright.async_api import async_playwright
 
 ROOT = Path(__file__).resolve().parent.parent
 RES = ROOT / "hub/src/main/res"
-FONT = (RES / "font/bricolage_bold.ttf")
+FONT = (ROOT / "common/src/main/res/font/bricolage_bold.ttf")
 # Portal Hub's mark: a doorway standing open, with light spilling out.
 MARK = """<svg viewBox="0 0 100 100" width="{s}" height="{s}">
 <path d="M22 88V44a28 28 0 0 1 56 0v44z" fill="#FFC857"/>
@@ -31,6 +31,13 @@ async def main():
         css = f"<style>@font-face{{font-family:B;src:url(data:font/ttf;base64,{font})}}body{{margin:0;display:flex;align-items:center;justify-content:center;height:100vh}}</style>"
         await shot(css + f"<div style='width:176px;height:176px;border-radius:44px;background:#2B2147;display:flex;align-items:center;justify-content:center'>{MARK.format(s=132)}</div>", 192, 192, RES / "mipmap-xxxhdpi/ic_launcher.png")
         await shot(css + f"<div style='width:320px;height:180px;background:radial-gradient(circle at 85% 0,#6C5CE7,#2B2147 55%,#120F1E);display:flex;align-items:center;justify-content:center;gap:10px;color:#FBF6EC;font:36px/1 B'>{MARK.format(s=84)}<span>Portal<br>Hub</span></div>", 320, 180, RES / "drawable-xhdpi/banner.png", 1)
+
+        call = ROOT / "portcall/src/main/res"
+        ring = (ROOT / "server/public/icon.svg").read_text()
+        await shot(css + f"<div style='width:176px;height:176px'>{ring}</div>", 192, 192, call / "mipmap-xxxhdpi/ic_launcher.png")
+        sea = "radial-gradient(circle at 85% 0,#C4476B,#4a1f45 55%,#120F1E)"
+        await shot(css + f"<div style='width:320px;height:180px;background:{sea};display:flex;align-items:center;justify-content:center;gap:16px;color:#FBF6EC;font:40px/1 B'><div style='width:84px'>{ring}</div>PortCall</div>", 320, 180, call / "drawable-xhdpi/banner.png")
+        await shot(css + f"<div style='width:640px;height:360px;background:{sea};display:flex;align-items:center;justify-content:center'><div style='width:210px;margin-right:-34px'>{ring}</div><div style='width:210px;transform:scaleX(-1)'>{ring}</div></div>", 640, 360, ROOT / "portcall/art.png")
 
         page = await browser.new_page(viewport={"width": 640, "height": 360})
         await page.goto((ROOT / "games/star-catcher/index.html").as_uri())

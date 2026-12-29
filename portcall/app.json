@@ -1,0 +1,8 @@
+{
+  "id": "portcall",
+  "type": "app",
+  "title": "PortCall",
+  "tagline": "Video call family and friends from the sofa. Link up once, then just press Call.",
+  "colour": "#C4476B",
+  "package": "com.kypopete.portcall"
+}

@@ -1,0 +1,7 @@
+<resources>
+    <style name="CallTheme" parent="android:Theme.Material.NoActionBar.Fullscreen">
+        <item name="android:windowBackground">#120F1E</item>
+        <item name="android:colorAccent">#FFC857</item>
+        <item name="android:defaultFocusHighlightEnabled">false</item>
+    </style>
+</resources>

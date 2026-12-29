@@ -10,6 +10,7 @@ import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import android.webkit.WebView
 import android.widget.LinearLayout
 import android.widget.TextView
+import com.kypopete.common.Ui
 import kotlin.math.abs
 
 /** Shows device facts, and names every remote or gamepad button as it's pressed. */

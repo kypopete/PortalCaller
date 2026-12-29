@@ -12,3 +12,6 @@ __pycache__/
 *.pfx
 *.p12
 signing-key*
+node_modules/
+.wrangler/
+.dev.vars

@@ -12,6 +12,21 @@ concurrency:
   group: release-${{ github.ref }}
 
 jobs:
+  calls:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: server
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+      - run: pip install playwright && playwright install --with-deps chromium
+      - name: Make real calls between two browsers
+        run: python3 test/call_test.py
+
   build:
     runs-on: ubuntu-latest
     env:
@@ -25,7 +40,7 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
 
       - name: Test
-        run: ./gradlew :hub:testDebugUnitTest :hub:lintDebug
+        run: ./gradlew testDebugUnitTest lintDebug
 
       - name: Check for a signing key
         id: key
@@ -49,14 +64,16 @@ jobs:
           SIGNING_KEYSTORE: ${{ runner.temp }}/signing.p12
           SIGNING_PASSWORD: ${{ secrets.SIGNING_PASSWORD }}
           SIGNING_ALIAS: ${{ steps.key.outputs.alias }}
-        run: ./gradlew :hub:assembleRelease
+        run: ./gradlew assembleRelease
 
       - name: Publish
         if: steps.key.outputs.ready == 'yes'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          # PortCall joins the list once its server address is filled in.
           python3 tools/build_catalog.py \
             --base "https://github.com/kypopete/PortalCaller/releases/download/$TAG/" \
-            --app hub=hub/build/outputs/apk/release/hub-release.apk
+            --app hub=hub/build/outputs/apk/release/hub-release.apk \
+            $(grep -q '^url=https' portcall/server.properties && echo --app portcall=portcall/build/outputs/apk/release/portcall-release.apk)
           gh release create "$TAG" dist/* --target "$GITHUB_SHA" --title "Build ${{ github.run_number }}" --notes "Portals pick this up by themselves."

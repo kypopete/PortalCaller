@@ -47,7 +47,7 @@ android {
     kotlinOptions { jvmTarget = "17" }
     testOptions { unitTests.isIncludeAndroidResources = true }
     testOptions.unitTests.all {
-        // Robolectric otherwise fetches its Android runtime from repo1.maven.org, which the sandbox blocks.
+        // Robolectric otherwise fetches its Android runtime from another address; use the same one as Gradle.
         it.systemProperty("robolectric.dependency.repo.url", "https://repo.maven.apache.org/maven2")
         it.systemProperty("robolectric.dependency.repo.id", "central")
     }
@@ -58,6 +58,7 @@ android {
 }
 
 dependencies {
+    implementation(project(":common"))
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.robolectric:robolectric:4.11.1")
 }

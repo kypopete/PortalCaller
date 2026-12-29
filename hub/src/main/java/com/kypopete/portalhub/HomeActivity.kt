@@ -17,6 +17,8 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextClock
 import android.widget.TextView
+import com.kypopete.common.Backdrop
+import com.kypopete.common.Ui
 import java.io.IOException
 import java.net.UnknownHostException
 import java.util.concurrent.Executors
@@ -44,6 +46,7 @@ class HomeActivity : Activity() {
     private lateinit var action: TextView
     private lateinit var status: TextView
     private lateinit var rows: LinearLayout
+    private lateinit var scroller: ScrollView
 
     private val main = Handler(Looper.getMainLooper())
     private val worker = Executors.newSingleThreadExecutor()
@@ -112,7 +115,7 @@ class HomeActivity : Activity() {
             gravity = Gravity.CENTER_VERTICAL
             setPadding(side, 0, side, 0)
             addView(title)
-            addView(tagline, LinearLayout.LayoutParams(Ui.ui(context, 520), WRAP_CONTENT).apply { topMargin = Ui.ui(context, 8) })
+            addView(tagline, LinearLayout.LayoutParams(Ui.ui(context, 620), WRAP_CONTENT).apply { topMargin = Ui.ui(context, 8) })
             addView(action, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply { topMargin = Ui.ui(context, 14) })
         }
 
@@ -120,9 +123,9 @@ class HomeActivity : Activity() {
             orientation = LinearLayout.VERTICAL
             clipChildren = false
             clipToPadding = false
-            setPadding(0, 0, 0, Ui.ui(context, 24))
+            setPadding(0, 0, 0, Ui.ui(context, 170)) // Room for the last row to scroll to the top.
         }
-        val scroller = ScrollView(this).apply {
+        scroller = ScrollView(this).apply {
             isVerticalScrollBarEnabled = false
             isFocusable = false
             clipToPadding = false
@@ -153,18 +156,19 @@ class HomeActivity : Activity() {
         rows.removeAllViews()
         val cards = mutableListOf<CardView>()
         for ((name, tiles) in groups) {
+            val heading = Ui.text(this, 14f, Ui.MUTED, bold = true).apply { text = name }
             val strip = LinearLayout(this).apply {
                 clipChildren = false
                 clipToPadding = false
                 setPadding(Ui.ui(context, 48), Ui.ui(context, 10), Ui.ui(context, 48), Ui.ui(context, 16))
             }
             tiles.forEach { tile ->
-                val card = card(tile)
+                val card = card(tile, heading)
                 cards += card
                 strip.addView(card, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply { marginEnd = Ui.ui(this@HomeActivity, 14) })
             }
             rows.addView(
-                Ui.text(this, 14f, Ui.MUTED, bold = true).apply { text = name },
+                heading,
                 LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply { marginStart = Ui.ui(this@HomeActivity, 48) },
             )
             rows.addView(
@@ -181,12 +185,13 @@ class HomeActivity : Activity() {
         (cards.firstOrNull { it.tag == wanted } ?: cards.first()).requestFocus()
     }
 
-    private fun card(tile: Tile) = CardView(
+    private fun card(tile: Tile, heading: View) = CardView(
         this, tile.title, tile.colour, tile.item?.let(store::art), getDrawable(tile.icon), tile.badge,
     ).apply {
         tag = tile.id
-        isFocusableInTouchMode = true // Lets touch Portals show the same description.
-        setOnFocusChangeListener { _, focused -> if (focused) describe(tile) }
+        setOnFocusChangeListener { _, focused ->
+            if (focused) { describe(tile); scroller.smoothScrollTo(0, heading.top) }
+        }
         setOnClickListener { if (!busy) tile.run() }
     }
 

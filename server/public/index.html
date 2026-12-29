@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#120F1E">
+<meta name="robots" content="noindex">
+<meta property="og:title" content="PortCall">
+<meta property="og:description" content="Tap to link up for video calls.">
+<title>PortCall</title>
+<link rel="icon" href="/icon.svg">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header><img src="/icon.svg" alt="" width="34" height="34"><b>PortCall</b></header>
+<main id="main" aria-live="polite"></main>
+<section id="call" hidden aria-label="Call">
+  <video id="remote" autoplay playsinline></video>
+  <video id="local" autoplay playsinline muted></video>
+  <div class="who"><h1 id="caller"></h1><p id="state"></p></div>
+  <div class="buttons">
+    <button id="answer" class="go">Answer</button>
+    <button id="mute" class="plain" aria-pressed="false">Mute</button>
+    <button id="end" class="stop">End</button>
+  </div>
+</section>
+<script type="module" src="/app.js"></script>
+</body>
+</html>

@@ -10,39 +10,11 @@ import android.graphics.Outline
 import android.graphics.Paint
 import android.graphics.RectF
 import android.graphics.Shader
-import android.graphics.Typeface
 import android.graphics.drawable.Drawable
-import android.util.TypedValue
 import android.view.View
 import android.view.ViewOutlineProvider
-import android.widget.TextView
+import com.kypopete.common.Ui
 import java.io.File
-
-/** Shared look. Sizes are in units of 1/960 of the screen width, so every Portal gets the same layout. */
-object Ui {
-    val INK = Color.parseColor("#120F1E")
-    val PAPER = Color.parseColor("#FBF6EC")
-    val MUTED = Color.parseColor("#B9B2CC")
-    val GOLD = Color.parseColor("#FFC857")
-
-    fun u(context: Context, units: Float): Float = context.resources.displayMetrics.widthPixels / 960f * units
-    fun ui(context: Context, units: Int): Int = Math.round(u(context, units.toFloat()))
-
-    fun bold(context: Context): Typeface = context.resources.getFont(R.font.bricolage_bold)
-    fun regular(context: Context): Typeface = context.resources.getFont(R.font.bricolage_regular)
-
-    fun text(context: Context, size: Float, colour: Int, bold: Boolean = false) = TextView(context).apply {
-        setTextSize(TypedValue.COMPLEX_UNIT_PX, u(context, size))
-        setTextColor(colour)
-        typeface = if (bold) bold(context) else regular(context)
-        includeFontPadding = false
-    }
-
-    fun mix(a: Int, b: Int, t: Float): Int {
-        fun part(shift: Int) = ((a shr shift and 255) * (1 - t) + (b shr shift and 255) * t).toInt()
-        return Color.rgb(part(16), part(8), part(0))
-    }
-}
 
 /** A 16:9 tile: artwork, or a coloured panel with an icon. Grows and gets a bright ring when focused. */
 class CardView(
@@ -79,8 +51,7 @@ class CardView(
     private val radius = 12 * u
 
     init {
-        isFocusable = true
-        isClickable = true
+        Ui.pressable(this)
         contentDescription = label
         clipToOutline = true
         outlineProvider = object : ViewOutlineProvider() {
@@ -142,34 +113,4 @@ class CardView(
         const val WIDTH = 176
         const val HEIGHT = 99
     }
-}
-
-/** Night-sky backdrop whose glow drifts to the colour of whatever is focused. */
-class Backdrop(context: Context) : View(context) {
-    private val glow = Paint(Paint.DITHER_FLAG)
-    private var current = Color.parseColor("#6C5CE7")
-    private var animator: android.animation.ValueAnimator? = null
-
-    fun glowTo(colour: Int) {
-        animator?.cancel()
-        animator = android.animation.ValueAnimator.ofArgb(current, colour).apply {
-            duration = 350
-            addUpdateListener { paintGlow(it.animatedValue as Int) }
-            start()
-        }
-    }
-
-    private fun paintGlow(colour: Int) {
-        current = colour
-        if (width == 0) return
-        glow.shader = android.graphics.RadialGradient(
-            width * .82f, height * .05f, width * .72f,
-            intArrayOf(Ui.mix(colour, Ui.INK, .25f), Ui.mix(colour, Ui.INK, .72f), Ui.INK),
-            floatArrayOf(0f, .45f, 1f), Shader.TileMode.CLAMP,
-        )
-        invalidate()
-    }
-
-    override fun onSizeChanged(w: Int, h: Int, oldW: Int, oldH: Int) = paintGlow(current)
-    override fun onDraw(canvas: Canvas) = canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), glow)
 }

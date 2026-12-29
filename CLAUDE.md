@@ -8,6 +8,11 @@ Meta's own packages are removed, so Meta's Messenger and WhatsApp calling stay a
 
 - `hub/` — Portal Hub, the installer app (Kotlin, no AndroidX, no Google Play Services). Plain Android
   views built in code, not XML layouts. `minSdk 28`, `targetSdk 29`.
+- `portcall/` — PortCall, the calling app. `Link.kt` (sealed notes to the server), `Call.kt` (WebRTC), and one
+  file per screen. `PortCallApp` holds the links and the current call.
+- `common/` — shared colours, fonts and sizes. Sizes are 1/960 of the screen width.
+- `server/` — Cloudflare Worker and the phone web page. `public/link.js` and `public/call.js` are the same
+  protocol as `Link.kt` and `Call.kt`: change both sides together.
 - `games/<id>/` — a web game per folder: `index.html` + assets + `game.json`. Runs offline inside the
   hub's WebView, served from a fake host so each game keeps its own storage.
 - `setup/` — Windows PowerShell wizard (`.cmd` launchers call `.ps1`). Windows PowerShell 5.1, ASCII only.
@@ -17,6 +22,7 @@ Meta's own packages are removed, so Meta's Messenger and WhatsApp calling stay a
 ## Hard rules
 
 - **No Google Play Services, Firebase, or AndroidX.** The Portal has none. Keep the dependency tree tiny.
+  PortCall adds only WebRTC, OkHttp and ZXing.
 - **Everything works from the remote.** D-pad focus with a visible ring; nothing that needs touch only.
   Manifest needs both `LAUNCHER` and `LEANBACK_LAUNCHER`, plus a `banner` drawable, or the app won't
   appear on the Portal TV home screen.
@@ -27,8 +33,10 @@ Meta's own packages are removed, so Meta's Messenger and WhatsApp calling stay a
 
 ## Building and testing
 
-- `./gradlew :hub:assembleDebug` — build the APK.
-- `./gradlew :hub:testDebugUnitTest` — unit tests (Robolectric). `CatalogTest` covers the catalogue
+- `./gradlew assembleDebug` — build both APKs.
+- `cd server && npm install && python3 test/call_test.py` — real calls between two browsers (needs Playwright).
+- `./gradlew testDebugUnitTest lintDebug` — unit tests (Robolectric) and lint. Pictures of every screen land in
+  `*/build/screens/`; look at them after changing a layout. `CatalogTest` covers the catalogue
   and download-safety logic; `ScreenTest` drives the real screens with remote key events.
 - Install to a connected Portal: `adb install -r hub/build/outputs/apk/debug/hub-debug.apk`
 - Fill in device facts from Phase 0 (below) once a real Portal TV has been probed.
@@ -42,7 +50,8 @@ Meta's own packages are removed, so Meta's Messenger and WhatsApp calling stay a
 ## Known constraints
 
 - No Google push, so an always-on app (PortCall) must keep its own connection and stay running.
-- The far-field mic array needs a Meta signature permission; sideloaded apps get a single mic. Test
-  the Portal's own audio processing against WebRTC's and keep whichever sounds better.
+- Meta's docs say sideloaded apps get a single mic, not the far-field array. The Hey Muse app reports using the
+  Portal's own beamforming without root. PortCall's Echo removal setting switches between the Portal's processing
+  and WebRTC's; neither has been compared on a real Portal TV yet.
 - Android asks the user to confirm each APK install/update. On some models a Meta overlay hides the
   Install button; the wizard offers to disable `com.facebook.aloha.rro.niu.android`.

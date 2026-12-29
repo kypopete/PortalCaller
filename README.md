@@ -1,7 +1,7 @@
 # Portal Caller
 
 Turn a Meta Portal into a device you own again: a home-screen **hub** that installs and updates
-your own apps and games over Wi-Fi, a calling app (**PortCall**, in progress), and a growing shelf
+your own apps and games over Wi-Fi, a video calling app (**PortCall**), and a growing shelf
 of games — all driven by the Portal TV remote, with no root and no changes to Meta's system software.
 
 Meta discontinued the Portal and switched off most of its features, but the hardware is ordinary
@@ -13,12 +13,15 @@ walks through that door.
 | Part | What it is |
 | --- | --- |
 | **Portal Hub** (`hub/`) | The one app you install from a PC. It reads an app list from this repo's releases and installs or updates everything else. Games are web pages that need no install; apps are checked and handed to Android. |
+| **PortCall** (`portcall/`) | Video calls between Portals, or between a Portal and a phone. Link up once over WhatsApp, then just press Call. |
+| **PortCall server** (`server/`) | A small Cloudflare Worker that introduces the two devices. It also serves the page that opens from an invite, which can make calls from a phone with no app. |
 | **Games** (`games/`) | Web games, one folder each. `games/star-catcher` is the first: steer a boat, catch stars, light up a constellation. |
 | **PC setup wizard** (`setup/`) | A double-click Windows wizard that installs Portal Hub onto a Portal over USB and sets up its permissions. |
 | **Release tooling** (`tools/`, `.github/`) | Builds and signs the apps, packs the app list, and publishes a release that Portals pick up. |
 
-PortCall, the video calling app, is the next part to be added. The plan is WebRTC with the camera and
-a single microphone, software echo cancellation, and permanent pairing shared once over WhatsApp.
+**Not yet tried on a real Portal.** The apps build, pass their tests and draw their screens correctly on a
+PC, and real calls work between two web browsers. The Portal's own camera, microphone, remote and
+install prompt still need testing on the device.
 
 ## First-time setup
 
@@ -27,13 +30,42 @@ You need a GitHub account (this repo), a Windows PC, and a USB-C cable that carr
 1. **Make the signing key.** In `setup/`, run **`Make signing key.cmd`**. It creates one key, saves it
    to your Documents, and walks you through adding two secrets to this repo. Android only accepts
    updates signed with the same key, so back this key up and never commit it.
-2. **Let the robot build it.** Once the secrets are set, GitHub builds Portal Hub and publishes the
-   first release. Watch it on the repo's **Actions** tab.
+2. **Let GitHub build it.** On the **Actions** tab, open the newest run and choose **Re-run all jobs**.
+   It builds the apps and publishes the first release.
 3. **Set up your Portal.** On the Portal, turn on `Settings > Debug > ADB Enabled`. Then, in `setup/`,
    run **`Set up Portal.cmd`** and follow it. It installs Portal Hub and opens it.
 
-After that, adding a game or an app is just a push to `main`: the robot rebuilds, and every Portal
-picks up the change the next time the hub is opened.
+## Set up calling
+
+1. Put the server on your own Cloudflare account. The free plan is enough:
+
+   [![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/kypopete/PortalCaller/tree/main/server)
+
+   The button makes its own copy of the server's code. To update it later, run `npm install` and then
+   `npx wrangler deploy` in the `server/` folder.
+2. Copy the address it gives you, like `https://portcall.your-name.workers.dev`, into
+   `portcall/server.properties` and push to `main`. PortCall then appears in Portal Hub.
+3. Optional, for homes whose networks block direct calls: create a TURN key in the Cloudflare dashboard
+   under Realtime, then add `TURN_KEY_ID` and `TURN_KEY_API_TOKEN` to the Worker as secrets.
+
+To link up, choose **Invite** in PortCall and scan the code with your phone. WhatsApp opens with the
+invite written for you. The other person opens it, then shows it to their Portal's camera or types the
+code. You're then on each other's home screen for good.
+
+If callers echo or cut out, try the other **Echo removal** choice in PortCall's Settings.
+
+## Privacy
+
+Video and sound go straight between the two devices and are encrypted. If a relay is used, it can't see
+the call. The server passes on sealed notes to start each call, and stores only which two devices belong
+to each link. An unused invite, including its key, is kept until it's used or a day old. A used code never
+works again, and a third device can't join a link.
+
+## Updating
+
+Adding a game is just a push to `main`: GitHub rebuilds it, and every Portal
+picks up the change within a day, or the next time the hub is opened. For a new version of an app, also raise
+both numbers in its `version.properties`; Android asks for one confirmation on the Portal.
 
 ## Adding a game
 
@@ -57,4 +89,4 @@ picks up the change the next time the hub is opened.
 ## Licence
 
 Code under the MIT licence (`LICENSE`). The Bricolage Grotesque font is under the SIL Open Font
-Licence (`hub/FONT-LICENSE.txt`).
+Licence (`common/FONT-LICENSE.txt`). The QR code maker in `server/public` is by Kazuhiko Arase, under the MIT licence.
