@@ -1,6 +1,12 @@
 package com.kypopete.portcall
 
+import android.content.ComponentName
+import android.content.Intent
+import android.content.IntentFilter
 import android.view.KeyEvent
+import com.kypopete.common.Catalog
+import com.kypopete.common.Item
+import com.kypopete.common.ItemType
 import com.kypopete.portcall.Remote.focused
 import com.kypopete.portcall.Remote.picture
 import com.kypopete.portcall.Remote.press
@@ -68,6 +74,29 @@ class ScreenTest {
         settle(screen)
         listOf("K", "7", "M").forEach { screen.window.decorView.findViewWithTag<android.view.View>(it).performClick() }
         picture(screen, "code")
+    }
+
+    @Test fun updatesAreHandedToPortalHub() {
+        app.contacts.name = "Pete"
+        app.add(Contact("one", "Mum"))
+        app.update = Item("portcall", ItemType.APP, "PortCall", "", "#C4476B", "p.apk", "", null, null, app.packageName, 9, "0.2.0")
+        val home = Robolectric.buildActivity(HomeActivity::class.java).setup().visible().get()
+        settle(home)
+        press(home, KeyEvent.KEYCODE_DPAD_RIGHT)
+        assertEquals("without Portal Hub there's nothing to offer", "invite", focused(home)?.tag)
+
+        val hub = ComponentName(Catalog.HUB, "${Catalog.HUB}.HomeActivity")
+        shadowOf(app.packageManager).addActivityIfNotPresent(hub)
+        shadowOf(app.packageManager).addIntentFilterForActivity(hub, IntentFilter(Intent.ACTION_MAIN).apply { addCategory(Intent.CATEGORY_LEANBACK_LAUNCHER) })
+        app.onChange?.invoke()
+        settle(home)
+        press(home, KeyEvent.KEYCODE_DPAD_LEFT)
+        assertEquals("update", focused(home)?.tag)
+        picture(home, "home-update")
+        press(home, KeyEvent.KEYCODE_DPAD_CENTER)
+        val sent = shadowOf(home).nextStartedActivity
+        assertEquals(hub, sent.component)
+        assertEquals(app.packageName, sent.getStringExtra(Catalog.UPDATE_ME))
     }
 
     @Test fun inviteScreen() {

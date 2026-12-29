@@ -1,6 +1,8 @@
 package com.kypopete.portalhub
 
+import com.kypopete.common.Catalog
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -45,6 +47,14 @@ class CatalogTest {
     @Test fun refusesOtherServersAndNewerLists() {
         assertThrows(IllegalArgumentException::class.java) { Catalog.parse(list(base = "https://example.com/")) }
         assertThrows(IllegalArgumentException::class.java) { Catalog.parse(list(schema = 2)) }
+    }
+
+    @Test fun findsOnlyNewerVersions() {
+        val app = """{"id":"portcall","type":"app","title":"PortCall","file":"p.apk","sha256":"$sha","package":"a.b","versionCode":3}"""
+        val catalog = Catalog.parse(list(app, game()))
+        assertEquals("portcall", catalog.updateFor("a.b", 2)?.id)
+        assertNull(catalog.updateFor("a.b", 3))
+        assertNull(catalog.updateFor("x.y", 1))
     }
 
     @Test fun unzipStaysInsideItsFolder() {

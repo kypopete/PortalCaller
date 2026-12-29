@@ -9,8 +9,14 @@ import android.app.Service
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.os.Handler
 import android.os.IBinder
+import android.os.Looper
+import android.os.SystemClock
+import com.kypopete.common.Catalog
+import com.kypopete.common.Item
 import org.json.JSONObject
+import kotlin.concurrent.thread
 
 /** Holds the links and the current call for the whole app, whichever screen is showing. */
 class PortCallApp : Application(), Link.Events {
@@ -23,6 +29,11 @@ class PortCallApp : Application(), Link.Events {
     /** The visible screen, told whenever a contact changes. */
     var onChange: (() -> Unit)? = null
 
+    /** A newer PortCall on GitHub, if there is one. */
+    var update: Item? = null
+        internal set
+    private var checkedAt = 0L
+
     override fun onCreate() {
         super.onCreate()
         contacts = Contacts(this)
@@ -33,6 +44,28 @@ class PortCallApp : Application(), Link.Events {
                 NotificationChannel(INCOMING, "Incoming calls", NotificationManager.IMPORTANCE_HIGH).apply { setSound(null, null) },
             ),
         )
+    }
+
+    // --- Updates -------------------------------------------------------------------------------
+
+    /** Asks GitHub for a newer version, at most once an hour. Failing quietly is fine: it tries again. */
+    fun checkForUpdate() {
+        val now = SystemClock.elapsedRealtime()
+        if (checkedAt != 0L && now - checkedAt < HOUR) return
+        checkedAt = now
+        thread {
+            val result = runCatching { Server.catalog().updateFor(packageName, BuildConfig.VERSION_CODE.toLong()) }
+            Handler(Looper.getMainLooper()).post {
+                result.onSuccess { update = it; onChange?.invoke() }.onFailure { checkedAt = 0 }
+            }
+        }
+    }
+
+    /** Portal Hub does the installing, because it already has permission. Null if it isn't on this Portal. */
+    fun updater(): Intent? {
+        val hub = packageManager.getLeanbackLaunchIntentForPackage(Catalog.HUB)
+            ?: packageManager.getLaunchIntentForPackage(Catalog.HUB)
+        return hub?.putExtra(Catalog.UPDATE_ME, packageName)
     }
 
     // --- Contacts ------------------------------------------------------------------------------
@@ -140,6 +173,7 @@ class PortCallApp : Application(), Link.Events {
         const val READY = "ready"
         private const val INCOMING = "incoming"
         private const val INCOMING_ID = 2
+        private const val HOUR = 60 * 60 * 1000L
     }
 }
 

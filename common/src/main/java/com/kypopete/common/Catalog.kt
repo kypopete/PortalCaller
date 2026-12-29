@@ -1,4 +1,4 @@
-package com.kypopete.portalhub
+package com.kypopete.common
 
 import org.json.JSONObject
 
@@ -24,7 +24,18 @@ data class Catalog(val base: String, val items: List<Item>) {
 
     fun url(file: String) = base + file
 
+    /** The entry for an installed app, if the list has a newer version of it. */
+    fun updateFor(packageName: String, installed: Long): Item? =
+        items.firstOrNull { it.packageName == packageName && it.versionCode > installed }
+
     companion object {
+        /** The newest release always answers at this address. */
+        const val ADDRESS = "https://github.com/kypopete/PortalCaller/releases/latest/download/catalog.json"
+
+        /** Portal Hub, and the extra an app passes it (its own package name) to be updated straight away. */
+        const val HUB = "com.kypopete.portalhub"
+        const val UPDATE_ME = "com.kypopete.portalhub.UPDATE_ME"
+
         /** Downloads may only come from this project's own releases. */
         const val TRUSTED_BASE = "https://github.com/kypopete/PortalCaller/releases/download/"
         private const val SCHEMA = 1

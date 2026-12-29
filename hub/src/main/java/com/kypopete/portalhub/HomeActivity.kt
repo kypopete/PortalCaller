@@ -18,6 +18,9 @@ import android.widget.ScrollView
 import android.widget.TextClock
 import android.widget.TextView
 import com.kypopete.common.Backdrop
+import com.kypopete.common.Catalog
+import com.kypopete.common.Item
+import com.kypopete.common.ItemType
 import com.kypopete.common.Ui
 import java.io.IOException
 import java.net.UnknownHostException
@@ -40,6 +43,7 @@ class HomeActivity : Activity() {
     )
 
     private lateinit var store: Store
+    internal var sync: () -> Catalog = { store.sync() } // Replaced in tests
     private lateinit var backdrop: Backdrop
     private lateinit var title: TextView
     private lateinit var tagline: TextView
@@ -55,6 +59,10 @@ class HomeActivity : Activity() {
     private var busy = false
     private var lastSync = 0L
 
+    /** An app that sent someone here to update it. It's reopened once that's done. */
+    private var sentBy: String? = null
+    private var reopen: Item? = null
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         store = Store(applicationContext)
@@ -64,15 +72,25 @@ class HomeActivity : Activity() {
             busy = false
             showRows()
             say(message ?: "Installed")
+            val sender = reopen
+            reopen = null
+            if (message == null && sender != null) openApp(sender)
         }
         SyncJob.schedule(this)
+        sentBy = intent.getStringExtra(Catalog.UPDATE_ME)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        sentBy = intent.getStringExtra(Catalog.UPDATE_ME)
     }
 
     override fun onResume() {
         super.onResume()
         showRows() // An app may have been installed or removed while we were away.
         val stale = lastSync == 0L || SystemClock.elapsedRealtime() - lastSync > REFRESH_AFTER
-        if (stale && !busy) checkForUpdates(quiet = true)
+        if (busy) return
+        if (sentBy != null) checkForUpdates(quiet = false) else if (stale) checkForUpdates(quiet = true)
     }
 
     override fun onDestroy() {
@@ -261,16 +279,40 @@ class HomeActivity : Activity() {
     private fun checkForUpdates(quiet: Boolean) {
         if (!quiet || catalog == null) say("Checking for updates…")
         lastSync = SystemClock.elapsedRealtime()
-        work({ store.sync() }, blocking = false) { result ->
+        work({ sync() }, blocking = false) { result ->
             result.onSuccess {
                 catalog = it
+                val sender = takeSender(it)
+                if (sender != null) focusedId = sender.id
                 showRows()
-                if (!quiet) say("Everything is up to date")
-                else status.text = ""
+                when {
+                    sender != null -> { reopen = sender; installApp(sender) }
+                    quiet -> status.text = ""
+                    else -> say(updateSummary(it))
+                }
             }.onFailure {
                 lastSync = 0
+                sentBy = null
                 if (!quiet || catalog == null) say(explain(it))
             }
+        }
+    }
+
+    private fun takeSender(list: Catalog): Item? {
+        val name = sentBy ?: return null
+        sentBy = null
+        return list.updateFor(name, store.installedVersion(name) ?: return null)
+    }
+
+    private fun updateSummary(list: Catalog): String {
+        val waiting = list.items.count { item ->
+            val name = item.packageName ?: return@count false
+            list.updateFor(name, store.installedVersion(name) ?: return@count false) != null
+        }
+        return when (waiting) {
+            0 -> "Everything is up to date"
+            1 -> "1 update is ready"
+            else -> "$waiting updates are ready"
         }
     }
 

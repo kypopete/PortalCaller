@@ -10,7 +10,7 @@ Meta's own packages are removed, so Meta's Messenger and WhatsApp calling stay a
   views built in code, not XML layouts. `minSdk 28`, `targetSdk 29`.
 - `portcall/` — PortCall, the calling app. `Link.kt` (sealed notes to the server), `Call.kt` (WebRTC), and one
   file per screen. `PortCallApp` holds the links and the current call.
-- `common/` — shared colours, fonts and sizes. Sizes are 1/960 of the screen width.
+- `common/` — the app list (`Catalog.kt`), and shared colours, fonts and sizes. Sizes are 1/960 of the screen width.
 - `server/` — Cloudflare Worker and the phone web page. `public/link.js` and `public/call.js` are the same
   protocol as `Link.kt` and `Call.kt`: change both sides together.
 - `games/<id>/` — a web game per folder: `index.html` + assets + `game.json`. Runs offline inside the

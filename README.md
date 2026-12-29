@@ -67,6 +67,9 @@ Adding a game is just a push to `main`: GitHub rebuilds it, and every Portal
 picks up the change within a day, or the next time the hub is opened. For a new version of an app, also raise
 both numbers in its `version.properties`; Android asks for one confirmation on the Portal.
 
+Portals fetch updates straight from GitHub, with no PC involved. PortCall also checks for itself and shows
+**Update ready** on its home screen; Portal Hub does the installing, then reopens PortCall.
+
 ## Adding a game
 
 1. Make a folder under `games/`, for example `games/space-maze/`.

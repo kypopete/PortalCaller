@@ -2,6 +2,7 @@ package com.kypopete.portcall
 
 import android.os.Handler
 import android.os.Looper
+import com.kypopete.common.Catalog
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -52,6 +53,12 @@ object Server {
 
     fun claim(code: String): Contact =
         ask("invite/$code/claim", JSONObject()).let { Contact(it.getString("key"), it.getString("name")) }
+
+    /** The project's app list, straight from GitHub. */
+    fun catalog(): Catalog = http.newCall(Request.Builder().url(Catalog.ADDRESS).build()).execute().use {
+        if (!it.isSuccessful) throw IOException("GitHub answered ${it.code}")
+        Catalog.parse(it.body!!.string())
+    }
 
     private fun ask(path: String, body: JSONObject): JSONObject {
         if (address.isEmpty()) throw IOException("Calling isn't set up yet. See \"Set up calling\" in the README.")

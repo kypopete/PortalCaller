@@ -1,6 +1,9 @@
 package com.kypopete.portalhub
 
+import android.content.Intent
+import android.content.pm.PackageInfo
 import android.view.KeyEvent
+import com.kypopete.common.Catalog
 import com.kypopete.portalhub.Remote.focused
 import com.kypopete.portalhub.Remote.picture
 import com.kypopete.portalhub.Remote.press
@@ -63,6 +66,23 @@ class ScreenTest {
         val started = shadowOf(home).nextStartedActivity
         assertNotNull(started)
         assertEquals(GameActivity::class.java.name, started.component?.className)
+    }
+
+    @Test fun updatesTheAppThatAsked() {
+        val app = RuntimeEnvironment.getApplication()
+        shadowOf(app.packageManager).installPackage(PackageInfo().apply { packageName = "test.sample"; versionCode = 1 })
+        val ask = Intent(app, HomeActivity::class.java).putExtra(Catalog.UPDATE_ME, "test.sample")
+        val screen = Robolectric.buildActivity(HomeActivity::class.java, ask).create()
+        val home = screen.get()
+        home.sync = { Store(app).cachedCatalog()!! }
+        screen.start().postCreate(null).resume().visible()
+        val deadline = System.currentTimeMillis() + 5000 // The list is fetched on another thread.
+        while (focused(home)?.tag != "sample" && System.currentTimeMillis() < deadline) { Thread.sleep(20); settle(home) }
+        assertEquals("sample", focused(home)?.tag)
+        // It went straight on to installing, and stopped only because this pretend Portal forbids it.
+        val words = ArrayList<android.view.View>()
+        home.window.decorView.findViewsWithText(words, "isn't allowed to install", android.view.View.FIND_VIEWS_WITH_TEXT)
+        assertEquals(1, words.size)
     }
 
     @Test fun deviceCheckNamesButtons() {

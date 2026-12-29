@@ -55,6 +55,7 @@ class HomeActivity : Activity() {
         super.onResume()
         app.onChange = ::showPeople
         showPeople()
+        app.checkForUpdate()
     }
 
     override fun onPause() {
@@ -110,7 +111,7 @@ class HomeActivity : Activity() {
     private fun showPeople() {
         val wanted = focusedId
         row.removeAllViews()
-        val ports = app.contacts.all.map(::person) + tools()
+        val ports = app.contacts.all.map(::person) + listOfNotNull(updatePort()) + tools()
         val views = ports.map { port ->
             PortholeView(
                 this, port.label, port.initial,
@@ -150,6 +151,17 @@ class HomeActivity : Activity() {
             initial = if (waiting) "?" else contact.name.take(1).uppercase(),
             hold = { confirmRemove(contact, waiting) },
         ) { if (online) app.start(contact) }
+    }
+
+    /** Only shown when there's an update to install. This screen is hidden during calls, so it never interrupts one. */
+    private fun updatePort(): Port? {
+        val item = app.update ?: return null
+        val updater = app.updater() ?: return null
+        return Port(
+            "update", "Update ready", "Update ready",
+            "Version ${item.versionName}. Press OK, then say yes when Android asks. PortCall reopens afterwards.",
+            Color.parseColor("#C4476B"), R.drawable.ic_update,
+        ) { if (app.call == null) startActivity(updater) }
     }
 
     private fun tools() = listOf(

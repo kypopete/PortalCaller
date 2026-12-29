@@ -2,6 +2,9 @@ package com.kypopete.portalhub
 
 import android.content.Context
 import android.content.pm.PackageManager
+import com.kypopete.common.Catalog
+import com.kypopete.common.Item
+import com.kypopete.common.ItemType
 import java.io.File
 import java.io.IOException
 import java.io.InputStream
@@ -23,7 +26,7 @@ class Store(private val context: Context) {
 
     /** Fetches the newest list, then any artwork and games that changed. Games need no install prompt. */
     fun sync(): Catalog = synchronized(LOCK) {
-        val text = open(BuildConfig.CATALOG_URL) { it.readBytes().toString(Charsets.UTF_8) }
+        val text = open(Catalog.ADDRESS) { it.readBytes().toString(Charsets.UTF_8) }
         val catalog = Catalog.parse(text)
         writeSafely(catalogFile, text)
         for (item in catalog.items) {

@@ -12,6 +12,7 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import com.kypopete.common.Item
 import java.io.ByteArrayInputStream
 import java.io.File
 

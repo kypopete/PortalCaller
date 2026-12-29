@@ -18,10 +18,6 @@ android {
         targetSdk = 29
         versionCode = version.getProperty("versionCode").toInt()
         versionName = version.getProperty("versionName")
-        buildConfigField(
-            "String", "CATALOG_URL",
-            "\"https://github.com/kypopete/PortalCaller/releases/latest/download/catalog.json\"",
-        )
     }
     buildFeatures { buildConfig = true }
 
