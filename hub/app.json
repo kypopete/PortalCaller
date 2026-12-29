@@ -1,0 +1,8 @@
+{
+  "id": "portal-hub",
+  "type": "hub",
+  "title": "Portal Hub",
+  "tagline": "Your apps and games in one place.",
+  "colour": "#6C5CE7",
+  "package": "com.kypopete.portalhub"
+}

@@ -1,0 +1,62 @@
+# Every push is built and tested. Pushes to main also publish a release, which Portals pick up.
+name: Build and release
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      TAG: build-${{ github.run_number }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Test
+        run: ./gradlew :hub:testDebugUnitTest :hub:lintDebug
+
+      - name: Check for a signing key
+        id: key
+        env:
+          KEY: ${{ secrets.SIGNING_KEY }}
+          PASSWORD: ${{ secrets.SIGNING_PASSWORD }}
+        run: |
+          if [ "$GITHUB_REF" != "refs/heads/main" ]; then exit 0; fi
+          if [ -z "$KEY" ] || [ -z "$PASSWORD" ]; then
+            echo "::warning::No release made: run 'Make signing key.cmd' in the setup folder and add the two secrets."
+            exit 0
+          fi
+          echo "$KEY" | base64 -d > "$RUNNER_TEMP/signing.p12"
+          alias=$(keytool -list -keystore "$RUNNER_TEMP/signing.p12" -storetype PKCS12 -storepass "$PASSWORD" | grep PrivateKeyEntry | head -1 | cut -d, -f1)
+          echo "alias=$alias" >> "$GITHUB_OUTPUT"
+          echo "ready=yes" >> "$GITHUB_OUTPUT"
+
+      - name: Build signed apps
+        if: steps.key.outputs.ready == 'yes'
+        env:
+          SIGNING_KEYSTORE: ${{ runner.temp }}/signing.p12
+          SIGNING_PASSWORD: ${{ secrets.SIGNING_PASSWORD }}
+          SIGNING_ALIAS: ${{ steps.key.outputs.alias }}
+        run: ./gradlew :hub:assembleRelease
+
+      - name: Publish
+        if: steps.key.outputs.ready == 'yes'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 tools/build_catalog.py \
+            --base "https://github.com/kypopete/PortalCaller/releases/download/$TAG/" \
+            --app hub=hub/build/outputs/apk/release/hub-release.apk
+          gh release create "$TAG" dist/* --target "$GITHUB_SHA" --title "Build ${{ github.run_number }}" --notes "Portals pick this up by themselves."
