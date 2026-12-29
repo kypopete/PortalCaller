@@ -33,7 +33,7 @@ class DeviceCheckActivity : Activity() {
                 Ui.text(this, 13f, Ui.MUTED).apply { text = name },
                 LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply { topMargin = Ui.ui(this@DeviceCheckActivity, 13) },
             )
-            facts.addView(Ui.text(this, 16f, Ui.PAPER).apply { text = value })
+            facts.addView(Ui.text(this, 16f, Ui.PAPER).apply { text = value; setLineSpacing(0f, 1.15f) })
         }
 
         button = Ui.text(this, 40f, Ui.GOLD, bold = true).apply { text = "Press any button" }
@@ -70,6 +70,7 @@ class DeviceCheckActivity : Activity() {
             "Build" to Build.VERSION.INCREMENTAL,
             "Processor type" to Build.SUPPORTED_ABIS.joinToString(),
             "Screen" to "${screen.widthPixels} × ${screen.heightPixels}, ${screen.densityDpi} dpi",
+            "Camera, as apps see it" to CameraFacts.read(this),
             "Web engine for games" to (web?.versionName ?: "Not found"),
         )
     }

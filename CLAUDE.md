@@ -52,6 +52,7 @@ Version numbers count the commits that touched each app (see its `build.gradle.k
 
 ## Device facts (fill in from a real Portal TV)
 
+- Camera sizes open to apps (reviews say 720p video; the sensor is 12.5 MP). PortCall films at 720p.
 - Android API level (expected 28), CPU ABI, screen size and density, WebView engine + version,
   remote key codes, three.js frame rate at 1080p, mic behaviour at sofa distance. Portal Hub's
   **Device check** screen reports most of these.

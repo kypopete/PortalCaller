@@ -2,6 +2,9 @@ package com.kypopete.portalhub
 
 import android.content.Intent
 import android.content.pm.PackageInfo
+import android.hardware.camera2.CameraCharacteristics
+import android.hardware.camera2.CameraManager
+import android.util.Size
 import android.view.KeyEvent
 import com.kypopete.common.Catalog
 import com.kypopete.portalhub.Remote.focused
@@ -19,6 +22,9 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import org.robolectric.shadow.api.Shadow
+import org.robolectric.shadows.ShadowCameraCharacteristics
+import org.robolectric.shadows.StreamConfigurationMapBuilder
 import java.io.File
 
 /** Drives the real screens with remote buttons, and saves pictures of them to hub/build/screens. */
@@ -85,7 +91,21 @@ class ScreenTest {
         assertEquals(1, words.size)
     }
 
+    @Test fun describesTheCamera() {
+        val hd = CameraFacts.Size(1280, 720, 30)
+        val photo = listOf(CameraFacts.Size(4032, 3024, 0))
+        assertEquals("Largest video 1280 × 720 at 30 fps\n1080p no  ·  720p yes, 30 fps\nLargest photo 4032 × 3024", CameraFacts.describe(listOf(hd), photo))
+        assertEquals("Largest video 1920 × 1080 at 24 fps\n1080p yes, 24 fps  ·  720p yes, 30 fps", CameraFacts.describe(listOf(hd, CameraFacts.Size(1920, 1080, 24)), emptyList()))
+        assertEquals("No video sizes", CameraFacts.describe(emptyList(), photo))
+    }
+
     @Test fun deviceCheckNamesButtons() {
+        val app = RuntimeEnvironment.getApplication()
+        val sizes = StreamConfigurationMapBuilder.newBuilder()
+            .addOutputSize(Size(1280, 720)).addOutputSize(Size(1920, 1080)).build()
+        val camera = ShadowCameraCharacteristics.newCameraCharacteristics()
+        Shadow.extract<ShadowCameraCharacteristics>(camera).set(CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP, sizes)
+        shadowOf(app.getSystemService(CameraManager::class.java)).addCamera("0", camera)
         val check = Robolectric.buildActivity(DeviceCheckActivity::class.java).setup().visible().get()
         press(check, KeyEvent.KEYCODE_DPAD_LEFT)
         press(check, KeyEvent.KEYCODE_BUTTON_A)
