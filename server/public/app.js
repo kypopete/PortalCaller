@@ -13,7 +13,7 @@ const links = new Map();
 
 function connect(contact) {
   links.set(contact.key, new Link(contact, saved.me, {
-    online: () => refresh(),
+    online: (online) => { if (!online && call?.link.contact === contact) call.lostThem(); refresh(); },
     gone: () => { forget(contact); refresh(); },
     message: (message) => received(contact, message),
   }));
@@ -218,6 +218,10 @@ function ringTone(on) {
   };
   chime(); ringing = setInterval(chime, 2400);
 }
+
+const wake = () => { if (!document.hidden) links.forEach((link) => link.wake()); };
+document.addEventListener('visibilitychange', wake);
+addEventListener('online', wake);
 
 saved.contacts.forEach(connect);
 const code = location.pathname.match(/^\/j\/([A-Za-z0-9]{6})$/);

@@ -96,6 +96,31 @@ def main():
             expect(mum.locator("#call")).to_be_hidden()
             print("ok  both calling at once")
 
+            # The caller vanishes without a word: ringing has to stop, not go on for a dead call.
+            pete.get_by_role("button", name="Call", exact=True).click()
+            expect(mum.get_by_role("button", name="Answer")).to_be_visible()
+            pete.evaluate("WebSocket.prototype.send = () => {}")
+            pete.reload()
+            expect(mum.locator("#state")).to_have_text("Missed call")
+            expect(mum.locator("#call")).to_be_hidden()
+            print("ok  ringing stops when the caller disappears")
+
+            # The caller stays online but never finishes connecting: the call has to give up by itself.
+            mum.clock.install()
+            mum.reload()
+            expect(mum.get_by_text("Ready to talk")).to_be_visible()
+            pete.get_by_role("button", name="Call", exact=True).click()
+            expect(mum.get_by_role("button", name="Answer")).to_be_visible()
+            pete.evaluate("WebSocket.prototype.send = () => {}")
+            mum.get_by_role("button", name="Answer").click()
+            expect(mum.locator("#state")).to_have_text("Connecting…")
+            mum.wait_for_timeout(1000)
+            mum.clock.run_for(31000)
+            expect(mum.locator("#state")).to_have_text("The two devices couldn’t connect")
+            mum.clock.run_for(3000)
+            pete.reload()
+            print("ok  a call that can't connect gives up")
+
             mum.reload()
             expect(mum.get_by_text("Ready to talk")).to_be_visible()
             expect(pete.get_by_text("Ready to talk")).to_be_visible()

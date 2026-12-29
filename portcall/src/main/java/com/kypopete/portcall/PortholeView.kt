@@ -37,6 +37,7 @@ class PortholeView(
     private val name = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         typeface = Ui.bold(context); textAlign = Paint.Align.CENTER; textSize = 16 * u
     }
+    private val sea = Paint(Paint.ANTI_ALIAS_FLAG)
     private val glass = Path()
     private val water = Path()
     private val middle = WIDTH / 2f * u
@@ -101,8 +102,8 @@ class PortholeView(
         }
         water.lineTo(middle * 2, middle * 2)
         water.close()
-        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = colour }
-        canvas.drawPath(water, paint)
+        sea.color = colour
+        canvas.drawPath(water, sea)
     }
 
     private fun fitted(text: String): String {

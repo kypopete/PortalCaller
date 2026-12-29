@@ -9,6 +9,8 @@ import android.app.Service
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.net.ConnectivityManager
+import android.net.Network
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
@@ -38,6 +40,11 @@ class PortCallApp : Application(), Link.Events {
         super.onCreate()
         contacts = Contacts(this)
         contacts.all.forEach(::connect)
+        getSystemService(ConnectivityManager::class.java).registerDefaultNetworkCallback(object : ConnectivityManager.NetworkCallback() {
+            override fun onAvailable(network: Network) {
+                Handler(Looper.getMainLooper()).post { links.values.forEach(Link::retryNow) }
+            }
+        })
         getSystemService(NotificationManager::class.java).createNotificationChannels(
             listOf(
                 NotificationChannel(READY, "Ready for calls", NotificationManager.IMPORTANCE_MIN),
@@ -98,7 +105,7 @@ class PortCallApp : Application(), Link.Events {
     private fun hello(link: Link) = link.send(JSONObject().put("k", "hello").put("name", contacts.name))
 
     override fun online(link: Link) {
-        if (link.online) hello(link)
+        if (link.online) hello(link) else call?.takeIf { it.link === link }?.lostThem()
         onChange?.invoke()
     }
 

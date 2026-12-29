@@ -31,6 +31,11 @@ Meta's own packages are removed, so Meta's Messenger and WhatsApp calling stay a
 - **Signing key is sacred.** One key signs every release; losing it means reinstalling everything on
   every Portal. It lives in GitHub secrets (`SIGNING_KEY`, `SIGNING_PASSWORD`), never in the repo.
 
+## Versions
+
+Version numbers count the commits that touched each app (see its `build.gradle.kts`). Never rewrite or squash
+`main`: a lower number would stop Portals updating.
+
 ## Building and testing
 
 - `./gradlew assembleDebug` — build both APKs.

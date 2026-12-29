@@ -9,6 +9,7 @@ const ROOM = /^[0-9a-f]{64}$/;
 const MEMBER = /^[A-Za-z0-9_-]{16,43}$/;
 const INVITE_LASTS = 24 * 60 * 60 * 1000;
 const TRIES_PER_HOUR = 20;
+const QUIET_FOR = 130 * 1000; // Phones slow a hidden page's pings to one a minute.
 const HOUR = 60 * 60 * 1000;
 
 export default {
@@ -125,7 +126,7 @@ export class Pair extends DurableObject {
     for (const old of this.ctx.getWebSockets(member)) old.close(4001, 'Opened again elsewhere');
     const { 0: client, 1: server } = new WebSocketPair();
     this.ctx.acceptWebSocket(server, [member]);
-    server.serializeAttachment(member);
+    server.serializeAttachment({ member, since: Date.now() });
     const other = this.other(member);
     send(server, { t: 'peer', online: Boolean(other) });
     if (other) send(other, { t: 'peer', online: true });
@@ -136,7 +137,7 @@ export class Pair extends DurableObject {
     if (typeof text !== 'string' || text.length > 64 * 1024) return;
     let message;
     try { message = JSON.parse(text); } catch { return; }
-    const other = this.other(socket.deserializeAttachment());
+    const other = this.other(socket.deserializeAttachment().member);
     if (message.t === 'm' && typeof message.d === 'string') {
       if (other) send(other, { t: 'm', d: message.d });
       else send(socket, { t: 'peer', online: false });
@@ -150,7 +151,7 @@ export class Pair extends DurableObject {
   }
 
   webSocketClose(socket) {
-    const member = socket.deserializeAttachment();
+    const { member } = socket.deserializeAttachment();
     // When a device reconnects, its old socket closes after the new one opens. That isn't leaving.
     if (this.open(member).some((s) => s !== socket)) return;
     const other = this.other(member);
@@ -162,7 +163,15 @@ export class Pair extends DurableObject {
   open(member) { return this.ctx.getWebSockets(member).filter((s) => s.readyState === WebSocket.OPEN); }
 
   other(member) {
-    return this.ctx.getWebSockets().find((s) => s.readyState === WebSocket.OPEN && s.deserializeAttachment() !== member);
+    return this.ctx.getWebSockets().find((s) => s.readyState === WebSocket.OPEN && s.deserializeAttachment().member !== member && this.alive(s));
+  }
+
+  /** A device that loses its Wi-Fi can't say goodbye, so its socket looks open. Its pings stop, though. */
+  alive(socket) {
+    const heard = this.ctx.getWebSocketAutoResponseTimestamp(socket)?.getTime() ?? 0;
+    if (Date.now() - Math.max(heard, socket.deserializeAttachment().since) < QUIET_FOR) return true;
+    socket.close(4000, 'Gone quiet'); // If it does come back, it reconnects.
+    return false;
   }
 
   /** STUN lets devices find a direct path. TURN relays the call when there isn't one, if it's set up. */

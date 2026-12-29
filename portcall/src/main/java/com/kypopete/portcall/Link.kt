@@ -89,7 +89,25 @@ class Link(val contact: Contact, private val myId: String, private val events: E
     private var wait = 1000L
     private var onIce: ((JSONArray?) -> Unit)? = null
 
-    init { open() }
+    private val beat = object : Runnable {
+        override fun run() {
+            // The server uses these to tell a device that's really here from one that lost its Wi-Fi.
+            socket?.send("ping")
+            main.postDelayed(this, 25_000)
+        }
+    }
+    private val reopen = Runnable { waiting = false; open() }
+    private var waiting = false
+
+    init { open(); beat.run() }
+
+    /** Call when the network comes back, so nobody waits out the delay between tries. */
+    fun retryNow() {
+        if (!waiting) return
+        main.removeCallbacks(reopen)
+        wait = 1000
+        reopen.run()
+    }
 
     private fun open() {
         if (closed || Server.address.isEmpty()) return
@@ -97,7 +115,7 @@ class Link(val contact: Contact, private val myId: String, private val events: E
         socket = Server.http.newWebSocket(Request.Builder().url(url).build(), object : WebSocketListener() {
             private var over = false
             override fun onOpen(webSocket: WebSocket, response: Response) = later { wait = 1000 }
-            override fun onMessage(webSocket: WebSocket, text: String) = later { runCatching { receive(JSONObject(text)) } }
+            override fun onMessage(webSocket: WebSocket, text: String) = later { if (text != "pong") runCatching { receive(JSONObject(text)) } }
             override fun onClosing(webSocket: WebSocket, code: Int, reason: String) {
                 webSocket.close(1000, null)
                 later { ended(retry = code != REPLACED && code != UNLINKED) }
@@ -110,7 +128,7 @@ class Link(val contact: Contact, private val myId: String, private val events: E
             private fun ended(retry: Boolean) {
                 over = true
                 setOnline(false)
-                if (retry) main.postDelayed(::open, wait)
+                if (retry) { waiting = true; main.postDelayed(reopen, wait) }
                 wait = (wait * 2).coerceAtMost(30_000)
             }
         })

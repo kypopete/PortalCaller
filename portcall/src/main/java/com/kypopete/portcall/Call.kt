@@ -6,6 +6,7 @@ import android.media.AudioManager
 import android.media.MediaRecorder
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import org.json.JSONArray
 import org.json.JSONObject
 import org.webrtc.AudioTrack
@@ -102,9 +103,21 @@ class Call(
 
     fun answer() {
         if (state != State.RINGING && state != State.NEW) return
+        connecting()
+        prepare { say("accept") }
+    }
+
+    /** Every call has to connect or give up, so nobody is left looking at "Connecting…". */
+    private fun connecting() {
         main.removeCallbacksAndMessages(null)
         to(State.CONNECTING)
-        prepare { say("accept") }
+        main.postAtTime({ hangUp("The two devices couldn’t connect") }, CONNECT, SystemClock.uptimeMillis() + 30_000)
+    }
+
+    /** The other device left before the call began. Once it's live, the call no longer needs the server. */
+    fun lostThem() {
+        if (state == State.CALLING) end("They’re not online any more")
+        if (state == State.RINGING) end("Missed call")
     }
 
     fun decline() { say("decline"); end("Declined") }
@@ -145,8 +158,7 @@ class Call(
         if (message.optString("call") != id || state == State.ENDED) return
         when (message.getString("k")) {
             "accept" -> if (outgoing && state == State.CALLING) {
-                main.removeCallbacksAndMessages(null)
-                to(State.CONNECTING)
+                connecting()
                 prepare { peer?.createOffer(described { sendDescription(it) }, MediaConstraints()) }
             }
             "sdp" -> {
@@ -272,9 +284,13 @@ class Call(
         }
         override fun onConnectionChange(now: PeerConnection.PeerConnectionState) = later {
             when (now) {
-                PeerConnection.PeerConnectionState.CONNECTED -> { main.removeCallbacksAndMessages(LOST); to(State.LIVE) }
+                PeerConnection.PeerConnectionState.CONNECTED -> {
+                    main.removeCallbacksAndMessages(LOST)
+                    main.removeCallbacksAndMessages(CONNECT)
+                    to(State.LIVE)
+                }
                 PeerConnection.PeerConnectionState.DISCONNECTED ->
-                    main.postAtTime({ hangUp("The connection dropped") }, LOST, android.os.SystemClock.uptimeMillis() + 15_000)
+                    main.postAtTime({ hangUp("The connection dropped") }, LOST, SystemClock.uptimeMillis() + 15_000)
                 PeerConnection.PeerConnectionState.FAILED -> hangUp("The two devices couldn’t connect")
                 else -> {}
             }
@@ -307,5 +323,6 @@ class Call(
 
     private companion object {
         val LOST = Any()
+        val CONNECT = Any()
     }
 }

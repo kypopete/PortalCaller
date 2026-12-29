@@ -19,17 +19,22 @@ object Installer {
         val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL)
         params.setAppPackageName(packageName)
         val id = installer.createSession(params)
-        installer.openSession(id).use { session ->
-            session.openWrite("base.apk", 0, apk.length()).use { out ->
-                apk.inputStream().use { it.copyTo(out) }
-                session.fsync(out)
+        try {
+            installer.openSession(id).use { session ->
+                session.openWrite("base.apk", 0, apk.length()).use { out ->
+                    apk.inputStream().use { it.copyTo(out) }
+                    session.fsync(out)
+                }
+                val mutable = if (Build.VERSION.SDK_INT >= 31) PendingIntent.FLAG_MUTABLE else 0
+                val result = PendingIntent.getBroadcast(
+                    context, id, Intent(context, InstallReceiver::class.java),
+                    PendingIntent.FLAG_UPDATE_CURRENT or mutable,
+                )
+                session.commit(result.intentSender)
             }
-            val mutable = if (Build.VERSION.SDK_INT >= 31) PendingIntent.FLAG_MUTABLE else 0
-            val result = PendingIntent.getBroadcast(
-                context, id, Intent(context, InstallReceiver::class.java),
-                PendingIntent.FLAG_UPDATE_CURRENT or mutable,
-            )
-            session.commit(result.intentSender)
+        } catch (e: Exception) {
+            runCatching { installer.abandonSession(id) } // Don't leave half an app taking up space.
+            throw e
         }
         apk.delete()
     }

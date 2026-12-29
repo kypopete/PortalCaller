@@ -24,9 +24,19 @@ export class Call {
     this.to('ringing');
     this.timer = setTimeout(() => this.end('Missed call'), 50000);
   }
-  async answer() {
+  /** Every call has to connect or give up, so nobody is left looking at "Connecting…". */
+  connecting() {
     clearTimeout(this.timer);
     this.to('connecting');
+    this.timer = setTimeout(() => this.hangUp('The two devices couldn’t connect'), 30000);
+  }
+  /** The other device left before the call began. Once it's live, the call no longer needs the server. */
+  lostThem() {
+    if (this.state === 'calling') this.end('They’re not online any more');
+    if (this.state === 'ringing') this.end('Missed call');
+  }
+  async answer() {
+    this.connecting();
     if (await this.prepare()) this.say('accept');
   }
 
@@ -49,7 +59,7 @@ export class Call {
     peer.onicecandidate = ({ candidate }) => candidate && this.say('ice', { candidate: candidate.candidate, mid: candidate.sdpMid, line: candidate.sdpMLineIndex });
     peer.onconnectionstatechange = () => {
       const now = peer.connectionState;
-      if (now === 'connected') { clearTimeout(this.lost); this.to('live'); }
+      if (now === 'connected') { clearTimeout(this.lost); clearTimeout(this.timer); this.to('live'); }
       if (now === 'disconnected') this.lost = setTimeout(() => this.hangUp('The connection dropped'), 15000);
       if (now === 'failed') this.hangUp('The two devices couldn’t connect');
     };
@@ -59,8 +69,7 @@ export class Call {
   async receive(message) {
     if (message.call !== this.id || this.state === 'ended') return;
     if (message.k === 'accept' && this.outgoing && this.state === 'calling') {
-      clearTimeout(this.timer);
-      this.to('connecting');
+      this.connecting();
       if (!(await this.prepare())) return;
       await this.peer.setLocalDescription(await this.peer.createOffer());
       this.say('sdp', { type: 'offer', sdp: this.peer.localDescription.sdp });

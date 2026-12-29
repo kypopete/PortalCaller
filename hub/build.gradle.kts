@@ -1,11 +1,13 @@
-import java.util.Properties
-
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
 }
 
-val version = Properties().apply { file("version.properties").inputStream().use { load(it) } }
+// The version is how many commits have changed this app, so any real change becomes an update by itself.
+val changes = providers.exec {
+    commandLine("git", "rev-list", "--count", "HEAD", "--", "src/main", "build.gradle.kts", "../common/src/main")
+    workingDir = projectDir
+}.standardOutput.asText.map { it.trim().toInt() }.get()
 val keystorePath: String? = System.getenv("SIGNING_KEYSTORE")
 
 android {
@@ -16,8 +18,8 @@ android {
         applicationId = "com.kypopete.portalhub"
         minSdk = 28 // Portal TV and first-generation Portals run Android 9
         targetSdk = 29
-        versionCode = version.getProperty("versionCode").toInt()
-        versionName = version.getProperty("versionName")
+        versionCode = changes
+        versionName = "0.1.$changes"
     }
     buildFeatures { buildConfig = true }
 

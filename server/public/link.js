@@ -38,17 +38,33 @@ export class Link {
     this.socket = socket;
     socket.onopen = () => {
       this.wait = 1000;
-      this.beat = setInterval(() => socket.send('ping'), 25000);
+      this.heard = Date.now();
+      this.beat = setInterval(() => (Date.now() - this.heard > 100000 ? this.reopen() : socket.send('ping')), 25000);
     };
     // Opening a sealed note takes a moment, so they queue up to stay in order.
-    socket.onmessage = ({ data }) => { this.inbox = this.inbox.then(() => this.receive(data)).catch(() => {}); };
+    socket.onmessage = ({ data }) => { this.heard = Date.now(); this.inbox = this.inbox.then(() => this.receive(data)).catch(() => {}); };
     socket.onclose = ({ code }) => {
       clearInterval(this.beat);
       this.setOnline(false);
       if (this.closed || code === 4001 || code === 4002) return;
-      setTimeout(() => this.open(), this.wait);
+      this.retry = setTimeout(() => this.open(), this.wait);
       this.wait = Math.min(this.wait * 2, 30000);
     };
+  }
+
+  /** Drops a connection that has gone quiet and starts again, without waiting for the browser to notice. */
+  reopen() {
+    if (this.closed) return;
+    clearInterval(this.beat); clearTimeout(this.retry);
+    if (this.socket) { this.socket.onclose = this.socket.onmessage = null; this.socket.close(); }
+    this.setOnline(false);
+    this.wait = 1000;
+    this.open();
+  }
+  /** For when the phone wakes up or gets its signal back. */
+  wake() {
+    if (this.socket?.readyState === WebSocket.CONNECTING) return;
+    if (this.socket?.readyState !== WebSocket.OPEN || Date.now() - this.heard > 40000) this.reopen();
   }
 
   async receive(data) {
@@ -76,11 +92,11 @@ export class Link {
   iceServers() {
     return new Promise((resolve) => {
       this.gotIce = resolve;
-      this.socket.send(JSON.stringify({ t: 'ice' }));
+      if (this.socket.readyState === WebSocket.OPEN) this.socket.send(JSON.stringify({ t: 'ice' }));
       setTimeout(() => resolve([{ urls: 'stun:stun.cloudflare.com:3478' }]), 4000);
     });
   }
 
-  forget() { this.socket.send(JSON.stringify({ t: 'forget' })); this.close(); }
-  close() { this.closed = true; clearInterval(this.beat); this.socket?.close(); }
+  forget() { if (this.socket.readyState === WebSocket.OPEN) this.socket.send(JSON.stringify({ t: 'forget' })); this.close(); }
+  close() { this.closed = true; clearInterval(this.beat); clearTimeout(this.retry); this.socket?.close(); }
 }

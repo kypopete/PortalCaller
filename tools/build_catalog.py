@@ -59,11 +59,12 @@ def game(folder, dist):
 def app(name, apk, dist):
     folder = ROOT / name
     about = json.loads((folder / "app.json").read_text(encoding="utf-8"))
-    version = dict(line.split("=", 1) for line in (folder / "version.properties").read_text().split())
+    # Gradle writes this beside each APK it builds.
+    version = json.loads((Path(apk).parent / "output-metadata.json").read_text(encoding="utf-8"))["elements"][0]
     target = dist / f"{about['id']}.apk"
     shutil.copy(apk, target)
     item = {**about, "file": target.name, "sha256": sha256(target),
-            "versionCode": int(version["versionCode"]), "versionName": version["versionName"]}
+            "versionCode": version["versionCode"], "versionName": version["versionName"]}
     art(folder, item, dist)
     return item
 

@@ -11,6 +11,7 @@ import android.graphics.Paint
 import android.graphics.RectF
 import android.graphics.Shader
 import android.graphics.drawable.Drawable
+import android.util.LruCache
 import android.view.View
 import android.view.ViewOutlineProvider
 import com.kypopete.common.Ui
@@ -27,7 +28,7 @@ class CardView(
 ) : View(context) {
 
     private val u = Ui.u(context, 1f)
-    private val bitmap: Bitmap? = art?.let { BitmapFactory.decodeFile(it.path) }
+    private val bitmap: Bitmap? = art?.let(::picture)
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
     private val panel = Paint(Paint.ANTI_ALIAS_FLAG)
     private val shade = Paint()
@@ -112,5 +113,10 @@ class CardView(
     companion object {
         const val WIDTH = 176
         const val HEIGHT = 99
+
+        /** Tiles are rebuilt often, so each picture is read from storage only once. */
+        private val pictures = LruCache<String, Bitmap>(24)
+        private fun picture(file: File): Bitmap? =
+            pictures[file.name] ?: BitmapFactory.decodeFile(file.path)?.also { pictures.put(file.name, it) }
     }
 }

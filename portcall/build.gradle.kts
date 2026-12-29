@@ -5,7 +5,11 @@ plugins {
     id("org.jetbrains.kotlin.android")
 }
 
-val version = Properties().apply { file("version.properties").inputStream().use { load(it) } }
+// The version is how many commits have changed this app, so any real change becomes an update by itself.
+val changes = providers.exec {
+    commandLine("git", "rev-list", "--count", "HEAD", "--", "src/main", "build.gradle.kts", "../common/src/main", "server.properties")
+    workingDir = projectDir
+}.standardOutput.asText.map { it.trim().toInt() }.get()
 val server = Properties().apply { file("server.properties").inputStream().use { load(it) } }
 val keystorePath: String? = System.getenv("SIGNING_KEYSTORE")
 
@@ -17,8 +21,8 @@ android {
         applicationId = "com.kypopete.portcall"
         minSdk = 28 // Portal TV and first-generation Portals run Android 9
         targetSdk = 29
-        versionCode = version.getProperty("versionCode").toInt()
-        versionName = version.getProperty("versionName")
+        versionCode = changes
+        versionName = "0.1.$changes"
         buildConfigField("String", "SERVER", "\"${server.getProperty("url").trim().trimEnd('/')}\"")
         // Portals are ARM. The 32-bit copy is for models with a 32-bit system.
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
