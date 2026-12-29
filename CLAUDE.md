@@ -13,6 +13,9 @@ Meta's own packages are removed, so Meta's Messenger and WhatsApp calling stay a
 - `common/` — the app list (`Catalog.kt`), and shared colours, fonts and sizes. Sizes are 1/960 of the screen width.
 - `server/` — Cloudflare Worker and the phone web page. `public/link.js` and `public/call.js` are the same
   protocol as `Link.kt` and `Call.kt`: change both sides together.
+- `server/public/together/<id>/` — games played during a call, used by the web page and bundled into PortCall.
+  The device that rang is the host and keeps the score. `together.js` explains what a game is given.
+- `server/public/quality.js` and `Quality.kt` are the same rules: change both.
 - `games/<id>/` — a web game per folder: `index.html` + assets + `game.json`. Runs offline inside the
   hub's WebView, served from a fake host so each game keeps its own storage.
 - `setup/` — Windows PowerShell wizard (`.cmd` launchers call `.ps1`). Windows PowerShell 5.1, ASCII only.
@@ -40,6 +43,7 @@ Version numbers count the commits that touched each app (see its `build.gradle.k
 
 - `./gradlew assembleDebug` — build both APKs.
 - `cd server && npm install && python3 test/call_test.py` — real calls between two browsers (needs Playwright).
+  `test/weak_test.py` does the same through a slow network that then cuts out; `SHOW=1` prints the picture size.
 - `./gradlew testDebugUnitTest lintDebug` — unit tests (Robolectric) and lint. Pictures of every screen land in
   `*/build/screens/`; look at them after changing a layout. `CatalogTest` covers the catalogue
   and download-safety logic; `ScreenTest` drives the real screens with remote key events.

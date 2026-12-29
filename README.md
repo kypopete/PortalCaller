@@ -52,6 +52,12 @@ To link up, choose **Invite** in PortCall and scan the code with your phone. Wha
 invite written for you. The other person opens it, then shows it to their Portal's camera or types the
 code. You're then on each other's home screen for good.
 
+During a call, press **Play a game** for Pair Up: each of you turns over one card, and the two have to match.
+It works between Portals, and between a Portal and a phone. Press Back to stop playing; the call carries on.
+
+On weak Wi-Fi, PortCall shrinks the picture to keep it clear and puts sound first. If the connection drops, it
+tries to rejoin for 30 seconds before ending the call.
+
 If callers echo or cut out, try the other **Echo removal** choice in PortCall's Settings.
 
 ## Privacy

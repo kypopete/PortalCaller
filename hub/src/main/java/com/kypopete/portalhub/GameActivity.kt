@@ -13,6 +13,7 @@ import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import com.kypopete.common.Item
+import com.kypopete.common.WebKeys
 import java.io.ByteArrayInputStream
 import java.io.File
 
@@ -51,18 +52,7 @@ class GameActivity : Activity() {
         web.requestFocus()
     }
 
-    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
-        val key = KEYS[event.keyCode] ?: return super.dispatchKeyEvent(event)
-        val type = if (event.action == KeyEvent.ACTION_DOWN) "keydown" else "keyup"
-        web.evaluateJavascript(
-            "(function(){var e=new KeyboardEvent('$type',{key:'${key.name}',code:'${key.code}'," +
-                "repeat:${event.repeatCount > 0},bubbles:true,cancelable:true});" +
-                "Object.defineProperty(e,'keyCode',{value:${key.legacy}});" +
-                "(document.activeElement||document).dispatchEvent(e)})()",
-            null,
-        )
-        return true
-    }
+    override fun dispatchKeyEvent(event: KeyEvent) = WebKeys.press(web, event) || super.dispatchKeyEvent(event)
 
     override fun onPause() {
         super.onPause()
@@ -79,26 +69,12 @@ class GameActivity : Activity() {
         super.onDestroy()
     }
 
-    private class Key(val name: String, val code: String, val legacy: Int)
-
     companion object {
         private const val EXTRA_ID = "id"
         private const val EXTRA_DIR = "dir"
 
         fun intent(context: Context, item: Item, dir: File): Intent =
             Intent(context, GameActivity::class.java).putExtra(EXTRA_ID, item.id).putExtra(EXTRA_DIR, dir.path)
-
-        private val ENTER = Key("Enter", "Enter", 13)
-        private val KEYS = mapOf(
-            KeyEvent.KEYCODE_DPAD_LEFT to Key("ArrowLeft", "ArrowLeft", 37),
-            KeyEvent.KEYCODE_DPAD_UP to Key("ArrowUp", "ArrowUp", 38),
-            KeyEvent.KEYCODE_DPAD_RIGHT to Key("ArrowRight", "ArrowRight", 39),
-            KeyEvent.KEYCODE_DPAD_DOWN to Key("ArrowDown", "ArrowDown", 40),
-            KeyEvent.KEYCODE_DPAD_CENTER to ENTER,
-            KeyEvent.KEYCODE_ENTER to ENTER,
-            KeyEvent.KEYCODE_BUTTON_A to ENTER,
-            KeyEvent.KEYCODE_BUTTON_X to Key(" ", "Space", 32),
-        )
 
         private val TYPES = mapOf(
             "html" to "text/html", "js" to "text/javascript", "mjs" to "text/javascript",

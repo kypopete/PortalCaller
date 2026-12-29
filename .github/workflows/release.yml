@@ -26,6 +26,8 @@ jobs:
       - run: pip install playwright && playwright install --with-deps chromium
       - name: Make real calls between two browsers
         run: python3 test/call_test.py
+      - name: Make a call over a bad network
+        run: python3 test/weak_test.py
 
   build:
     needs: calls

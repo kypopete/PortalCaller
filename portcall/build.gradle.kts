@@ -7,7 +7,7 @@ plugins {
 
 // The version is how many commits have changed this app, so any real change becomes an update by itself.
 val changes = providers.exec {
-    commandLine("git", "rev-list", "--count", "HEAD", "--", "src/main", "build.gradle.kts", "../common/src/main", "server.properties")
+    commandLine("git", "rev-list", "--count", "HEAD", "--", "src/main", "build.gradle.kts", "../common/src/main", "server.properties", "../server/public/together")
     workingDir = projectDir
 }.standardOutput.asText.map { it.trim().toInt() }.get()
 val server = Properties().apply { file("server.properties").inputStream().use { load(it) } }
@@ -27,6 +27,8 @@ android {
         // Portals are ARM. The 32-bit copy is for models with a 32-bit system.
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
     }
+    // Games played during calls are shared with the web page, so both sides always match.
+    sourceSets["main"].assets.srcDir("../server/public/together")
     buildFeatures { buildConfig = true }
 
     signingConfigs {

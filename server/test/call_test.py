@@ -78,6 +78,41 @@ def main():
             playing(pete); playing(mum)
             shot(pete, "live")
             print("ok  video and sound both ways")
+            # Pair Up: Pete rang, so his side keeps the score. Mum starts the game.
+            mum.get_by_role("button", name="Play").click()
+            def frame(page):
+                for _ in range(50):
+                    for f in page.frames:
+                        if "pair-up" in f.url and f.evaluate("Boolean(window.pairUp && pairUp.table())"):
+                            return f
+                    page.wait_for_timeout(100)
+                raise AssertionError("the game didn't start")
+            his, hers = frame(pete), frame(mum)
+            table = lambda f: f.evaluate("pairUp.table()")
+            assert table(his)["kinds"] == table(hers)["kinds"], "both should see the same cards"
+            kinds = table(his)["kinds"]
+            wrong = next(i for i, k in enumerate(kinds) if k != kinds[0])
+            his.locator(".card").nth(0).click()
+            his.locator(".card").nth(kinds.index(kinds[0], 1)).click()  # One each: this second card mustn't turn.
+            mum.wait_for_timeout(300)
+            assert table(hers)["picks"] == [0, None], table(hers)
+            shot(mum, "game")
+            hers.locator(".card").nth(wrong).click()
+            expect(his.locator("#say")).to_have_text("Not this time")
+            expect(his.locator("#say")).to_have_text("Turn over one card each")
+            for kind in set(kinds):
+                a = kinds.index(kind); b = kinds.index(kind, a + 1)
+                his.locator(".card").nth(a).click(); hers.locator(".card").nth(b).click()
+                expect(hers.locator(".card.found")).to_have_count(2 * (list(set(kinds)).index(kind) + 1))
+            expect(hers.locator("#say")).to_have_text("You found them all!")
+            shot(pete, "game-won")
+            expect(hers.locator(".card")).to_have_count(8, timeout=8000)
+            mum.set_viewport_size({"width": 860, "height": 412}); mum.wait_for_timeout(300); shot(mum, "game-wide")
+            mum.set_viewport_size({"width": 412, "height": 860})
+            pete.get_by_role("button", name="Stop game").click()
+            expect(mum.locator("#game")).to_be_hidden()
+            print("ok  playing Pair Up together")
+
             mum.get_by_role("button", name="End").click()
             expect(pete.locator("#state")).to_have_text("Call ended")
             expect(pete.locator("#call")).to_be_hidden()
@@ -151,4 +186,5 @@ def main():
             print(server.stdout.read()[-3000:])
 
 
-main()
+if __name__ == "__main__":
+    main()

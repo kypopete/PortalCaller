@@ -32,7 +32,18 @@ label { display: block; margin-bottom: 6px; font-weight: 700; }
 #local { position: absolute; right: 16px; top: 16px; width: 28vmin; border-radius: 16px; transform: scaleX(-1); }
 #call .who { position: absolute; left: 0; right: 0; top: 34%; text-align: center; text-shadow: 0 2px 18px #000; }
 #call.live .who { display: none; }
+#note { position: absolute; left: 16px; top: 16px; margin: 0; padding: 6px 14px; border-radius: 99px; background: #120f1ecc; color: var(--paper); font-size: 15px; }
+#note:empty { display: none; }
+#game { position: absolute; left: 0; top: 30%; width: 100%; height: calc(70% - 104px); border: 0; background: #16324a; }
+#call.playing #remote { height: 30%; }
+#call.playing #local { width: 17vmin; }
+#call.playing .buttons { bottom: max(20px, env(safe-area-inset-bottom)); }
+@media (min-aspect-ratio: 1) {
+  #game { left: 0; top: 0; width: 72%; height: calc(100% - 104px); }
+  #call.playing #remote { position: absolute; right: 0; top: 0; width: 28%; height: 60%; }
+  #call.playing #local { top: auto; bottom: 110px; }
+}
 #call .buttons { position: absolute; left: 22px; right: 22px; bottom: max(28px, env(safe-area-inset-bottom)); display: flex; gap: 14px; justify-content: center; }
-#call .buttons button { width: auto; min-width: 120px; margin: 0; }
+#call .buttons button { width: auto; min-width: 104px; margin: 0; }
 button.stop { background: #e5484d; color: #fff; }
 #answer { background: #7be0a3; }

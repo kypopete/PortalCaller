@@ -22,6 +22,8 @@ import org.webrtc.MediaConstraints
 import org.webrtc.MediaStream
 import org.webrtc.PeerConnection
 import org.webrtc.PeerConnectionFactory
+import org.webrtc.Priority
+import org.webrtc.RtpParameters
 import org.webrtc.RtpReceiver
 import org.webrtc.RtpTransceiver
 import org.webrtc.SdpObserver
@@ -30,6 +32,7 @@ import org.webrtc.SurfaceTextureHelper
 import org.webrtc.VideoSource
 import org.webrtc.VideoTrack
 import org.webrtc.audio.JavaAudioDeviceModule
+import java.nio.ByteBuffer
 
 /** Finds and opens the Portal's camera, for calls and for scanning codes. */
 object Camera {
@@ -57,6 +60,7 @@ class Call(
 
     interface Watcher {
         fun changed(call: Call)
+        fun played(message: JSONObject)
     }
 
     var state = State.NEW
@@ -81,6 +85,17 @@ class Call(
     private var audioSource: org.webrtc.AudioSource? = null
     private val early = mutableListOf<IceCandidate>()
     private var described = false
+    private var channel: DataChannel? = null
+    private val quality = Quality()
+    private var watching = false
+    private var lost = false
+
+    /** Said over the picture when the connection is having trouble. */
+    val note get() = if (lost) "Reconnecting…" else if (quality.weak) "Weak connection" else ""
+
+    /** The device that rang keeps the score in games, so the two never disagree. */
+    val hosting get() = outgoing
+    val canPlay get() = channel?.state() == DataChannel.State.OPEN
 
     var muted = false
         set(value) { field = value; microphone?.setEnabled(!value); watcher?.changed(this) }
@@ -132,6 +147,8 @@ class Call(
         runCatching { camera?.stopCapture() }
         camera?.dispose()
         cameraHelper?.dispose()
+        channel?.dispose()
+        channel = null
         peer?.dispose()
         videoSource?.dispose()
         audioSource?.dispose()
@@ -211,9 +228,22 @@ class Call(
 
         val config = PeerConnection.RTCConfiguration(iceServers(servers)).apply {
             sdpSemantics = PeerConnection.SdpSemantics.UNIFIED_PLAN
+            bundlePolicy = PeerConnection.BundlePolicy.MAXBUNDLE // One route for everything connects faster.
         }
         val connection = checkNotNull(made.createPeerConnection(config, Observer()))
         peer = connection
+
+        // Both sides open the same channel, for games played during the call.
+        channel = connection.createDataChannel("play", DataChannel.Init().apply { negotiated = true; id = 1 }).also { made ->
+            made.registerObserver(object : DataChannel.Observer {
+                override fun onBufferedAmountChange(previous: Long) {}
+                override fun onStateChange() { main.post { watcher?.changed(this@Call) } }
+                override fun onMessage(buffer: DataChannel.Buffer) {
+                    val bytes = ByteArray(buffer.data.remaining()).also(buffer.data::get) // Only valid until this returns
+                    main.post { if (state == State.LIVE) runCatching { watcher?.played(JSONObject(String(bytes))) } }
+                }
+            })
+        }
 
         // WebRTC's own processing is switched on only when the Portal's isn't, so the two never fight.
         val own = (!portalSound).toString()
@@ -272,6 +302,86 @@ class Call(
         }
     }
 
+    // --- Keeping it going on weak Wi-Fi --------------------------------------------------------
+
+    private fun after(delay: Long, token: Any, job: () -> Unit) = main.postAtTime(job, token, SystemClock.uptimeMillis() + delay)
+
+    private fun connected() {
+        main.removeCallbacksAndMessages(LOST)
+        main.removeCallbacksAndMessages(CONNECT)
+        lost = false
+        to(State.LIVE)
+        if (!watching) {
+            watching = true
+            applyQuality()
+            // The first few seconds always look slow, while the connection finds its speed.
+            after(6000, WATCH, ::measure)
+        }
+    }
+
+    /** The network went away mid-call. Keep the call open and look for a new way through. */
+    private fun dropped() {
+        if (lost || state != State.LIVE) return
+        lost = true
+        watcher?.changed(this)
+        after(30_000, LOST) { hangUp("The connection dropped") }
+        if (outgoing) after(4000, LOST, ::mend)
+    }
+
+    private fun mend() {
+        val again = MediaConstraints().apply { mandatory += MediaConstraints.KeyValuePair("IceRestart", "true") }
+        peer?.createOffer(described { sendDescription(it) }, again)
+        after(4000, LOST, ::mend)
+    }
+
+    private fun measure() {
+        after(2000, WATCH, ::measure)
+        if (lost) return
+        peer?.getStats { report ->
+            var kbps = Double.MAX_VALUE
+            var loss = 0.0
+            var struggling = false
+            for (stat in report.statsMap.values) {
+                val facts = stat.members
+                when (stat.type) {
+                    "candidate-pair" -> if (facts["nominated"] == true) (facts["availableOutgoingBitrate"] as? Number)?.let { kbps = it.toDouble() / 1000 }
+                    "remote-inbound-rtp" -> if (facts["kind"] == "video") (facts["fractionLost"] as? Number)?.let { loss = it.toDouble() }
+                    "outbound-rtp" -> if (facts["kind"] == "video") struggling = facts["qualityLimitationReason"] == "cpu"
+                }
+            }
+            main.post {
+                if (state == State.LIVE && quality.reading(kbps, loss, struggling)) {
+                    applyQuality()
+                    watcher?.changed(this)
+                }
+            }
+        }
+    }
+
+    /** Sets the picture size, and lets sound go first when there isn't room for both. */
+    private fun applyQuality() {
+        for (sender in peer?.senders.orEmpty()) {
+            val settings = sender.parameters
+            val encoding = settings.encodings.firstOrNull() ?: continue
+            if (sender.track() is VideoTrack) {
+                // Our steps choose the size, so when it's tight drop a few frames rather than blur the picture.
+                settings.degradationPreference = RtpParameters.DegradationPreference.MAINTAIN_RESOLUTION
+                encoding.scaleResolutionDownBy = quality.now.scale
+                encoding.maxFramerate = quality.now.fps
+                encoding.maxBitrateBps = quality.now.kbps * 1000
+            } else {
+                encoding.bitratePriority = 4.0
+                encoding.networkPriority = Priority.HIGH
+            }
+            sender.parameters = settings
+        }
+    }
+
+    fun play(message: JSONObject) {
+        if (!canPlay) return
+        channel?.send(DataChannel.Buffer(ByteBuffer.wrap(message.toString().toByteArray()), false))
+    }
+
     /** WebRTC reports on its own threads; every report is moved to the main one. */
     private inner class Observer : PeerConnection.Observer {
         private fun later(job: () -> Unit) { main.post { if (state != State.ENDED) job() } }
@@ -284,14 +394,10 @@ class Call(
         }
         override fun onConnectionChange(now: PeerConnection.PeerConnectionState) = later {
             when (now) {
-                PeerConnection.PeerConnectionState.CONNECTED -> {
-                    main.removeCallbacksAndMessages(LOST)
-                    main.removeCallbacksAndMessages(CONNECT)
-                    to(State.LIVE)
-                }
-                PeerConnection.PeerConnectionState.DISCONNECTED ->
-                    main.postAtTime({ hangUp("The connection dropped") }, LOST, SystemClock.uptimeMillis() + 15_000)
-                PeerConnection.PeerConnectionState.FAILED -> hangUp("The two devices couldn’t connect")
+                PeerConnection.PeerConnectionState.CONNECTED -> connected()
+                PeerConnection.PeerConnectionState.DISCONNECTED -> dropped()
+                PeerConnection.PeerConnectionState.FAILED ->
+                    if (state == State.LIVE) dropped() else hangUp("The two devices couldn’t connect")
                 else -> {}
             }
         }
@@ -324,5 +430,6 @@ class Call(
     private companion object {
         val LOST = Any()
         val CONNECT = Any()
+        val WATCH = Any()
     }
 }

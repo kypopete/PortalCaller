@@ -17,9 +17,12 @@
 <section id="call" hidden aria-label="Call">
   <video id="remote" autoplay playsinline></video>
   <video id="local" autoplay playsinline muted></video>
+  <iframe id="game" title="Pair Up" allow="autoplay" hidden></iframe>
+  <p id="note" role="status"></p>
   <div class="who"><h1 id="caller"></h1><p id="state"></p></div>
   <div class="buttons">
     <button id="answer" class="go">Answer</button>
+    <button id="play" class="go">Play</button>
     <button id="mute" class="plain" aria-pressed="false">Mute</button>
     <button id="end" class="stop">End</button>
   </div>

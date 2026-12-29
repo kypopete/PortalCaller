@@ -167,6 +167,8 @@ function begin(contact, id) {
     state: (state, reason) => showCall(mine, contact, state, reason),
     local: (stream) => { $('local').srcObject = stream; },
     remote: (stream) => { $('remote').srcObject = stream; },
+    note: (text) => { $('note').textContent = text; },
+    play: (message) => played(mine, message),
   }, id));
   $('mute').textContent = 'Mute'; $('mute').ariaPressed = 'false';
   return mine;
@@ -176,10 +178,12 @@ function showCall(which, contact, state, reason) {
   if (which !== call && call) return;
   $('call').hidden = false;
   $('call').className = state;
+  if (state !== 'live') { showGame(false); $('note').textContent = ''; } else if (!$('game').hidden) $('call').classList.add('playing');
   $('caller').textContent = contact.name;
   $('state').textContent = state === 'ended' ? reason : WORDS[state];
   $('answer').hidden = state !== 'ringing';
   $('mute').hidden = state !== 'live';
+  $('play').hidden = !(state === 'live' && which.canPlay);
   $('end').hidden = state === 'ended';
   $('end').textContent = state === 'ringing' ? 'Decline' : 'End';
   if (state !== 'ringing') ringTone(false);
@@ -189,6 +193,34 @@ function showCall(which, contact, state, reason) {
     setTimeout(() => { if (!call) $('call').hidden = true; }, reason ? 2200 : 0);
   }
 }
+
+// --- Playing together ---------------------------------------------------------------------------
+// The game runs in its own frame. It only talks to its twin on the other device, through here.
+const GAME = 'pair-up';
+function played(which, message) {
+  if (which !== call) return;
+  $('play').hidden = !(call.state === 'live' && call.canPlay);
+  if (message?.t === 'open') showGame(message.game === GAME);
+  else if (message?.t === 'close') showGame(false);
+  else if (message?.t === 'game') $('game').contentWindow?.postMessage(message.d, location.origin);
+}
+function showGame(on) {
+  if (on === !$('game').hidden) return;
+  $('game').hidden = !on;
+  $('call').classList.toggle('playing', on);
+  $('play').textContent = on ? 'Stop game' : 'Play';
+  const about = on && new URLSearchParams({ host: call.outgoing ? '1' : '0', me: saved.me.name, them: call.link.contact.name });
+  $('game').src = on ? `/together/${GAME}/index.html?${about}` : 'about:blank';
+}
+addEventListener('message', (e) => {
+  if (e.source === $('game').contentWindow && e.origin === location.origin) call?.play({ t: 'game', d: e.data });
+});
+$('play').onclick = () => {
+  const on = $('game').hidden;
+  call?.play(on ? { t: 'open', game: GAME } : { t: 'close' });
+  showGame(on);
+};
+
 $('answer').onclick = () => call?.answer();
 $('end').onclick = () => (call?.state === 'ringing' ? call.decline() : call?.hangUp());
 $('mute').onclick = () => {

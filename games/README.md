@@ -1,5 +1,8 @@
 # Games
 
+These are for one Portal. Games played during a call live in `server/public/together/`, because the phone web page
+and PortCall share them.
+
 One folder per game. Each has `index.html` (the entry point), its assets, and a `game.json`:
 
 ```json
